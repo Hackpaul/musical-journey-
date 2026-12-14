@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Piano Sight Reading
+Exec=piano-sight-reading
+Icon=piano-sight-reading
+Type=Application
+Terminal=false
+Categories=Education;Music;
