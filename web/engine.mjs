@@ -15,15 +15,13 @@ export class WaitEngine {
   if(!down){
    this.held.delete(p);
    this.newNotes.delete(p);
-   const shown=this.lesson.events[this.visibleIndex];
-   if(!shown.pitches.some(n=>this.held.has(n)))this.showTarget();
    return;
   }
   if(this.held.has(p))return;
   this.held.add(p);
   const target=this.event.pitches;
   if(!target.includes(p)){this.errors++;return 'wrong';}
-  this.showTarget(); // Legato: a new correct attack takes focus immediately.
+  this.showTarget(); // Only a matching note-on can move the cursor.
   // Only a mouse can accumulate separate clicks within this one event.
   (mouse ? this.clicked : this.newNotes).add(p);
   if(!target.every(n=>this.clicked.has(n)||this.newNotes.has(n)))return 'partial';
