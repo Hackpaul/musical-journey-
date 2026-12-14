@@ -18,11 +18,13 @@ class MidiParser:
    if len(self.data)==size:out.append([self.status,*self.data]);self.data=[]
   return out
 class RawMidi:
- def __init__(self):self.devices={};self.events=[];self.lock=threading.Lock();self.stop=False
+ def __init__(self):self.devices={};self.events=[];self.lock=threading.Lock();self.stop=False;self.until=0
  def poll(self):
   while not self.stop:
-   paths=set(glob.glob('/dev/snd/midiC*D*'))
    with self.lock:
+    # Only hold ALSA handles while a fallback client is actively polling.
+    paths=set(glob.glob('/dev/snd/midiC*D*')) if time.monotonic()<self.until else set()
+    if not paths:self.events.clear()
     for p in set(self.devices)-paths:
      os.close(self.devices.pop(p)[0])
     for p in paths-set(self.devices):
@@ -38,6 +40,9 @@ class RawMidi:
    time.sleep(.012)
  def drain(self):
   with self.lock:
+   now=time.monotonic()
+   if now>=self.until:self.events.clear()
+   self.until=now+0.5
    out={'devices':[{'id':p,'name':'ALSA '+pathlib.Path(p).name} for p in sorted(self.devices)],'events':self.events};self.events=[];return out
 midi=RawMidi()
 class Handler(SimpleHTTPRequestHandler):
