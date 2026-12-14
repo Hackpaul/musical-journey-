@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Offline loopback web application; raw ALSA MIDI fallback, no external service."""
+import glob,os,pathlib,threading,subprocess,sys,json,shutil,time,argparse,urllib.parse
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+ROOT=pathlib.Path(__file__).resolve().parent
+class MidiParser:
+ def __init__(self):self.status=0;self.data=[];self.sysex=False
+ def feed(self,chunk):
+  out=[]
+  for b in chunk:
+   if b>=248:continue
+   if b==240:self.sysex=True;self.status=0;self.data=[];continue
+   if b==247:self.sysex=False;continue
+   if self.sysex:continue
+   if b&128:self.status=b if b<240 else 0;self.data=[];continue
+   if not self.status:continue
+   self.data.append(b);size=1 if self.status&240 in (192,208) else 2
+   if len(self.data)==size:out.append([self.status,*self.data]);self.data=[]
+  return out
+class RawMidi:
+ def __init__(self):self.devices={};self.events=[];self.lock=threading.Lock();self.stop=False
+ def poll(self):
+  while not self.stop:
+   paths=set(glob.glob('/dev/snd/midiC*D*'))
+   with self.lock:
+    for p in set(self.devices)-paths:
+     os.close(self.devices.pop(p)[0])
+    for p in paths-set(self.devices):
+     try:self.devices[p]=(os.open(p,os.O_RDONLY|os.O_NONBLOCK),MidiParser())
+     except OSError:pass
+    for p,(fd,parser) in list(self.devices.items()):
+     try:
+      data=os.read(fd,4096)
+      for m in parser.feed(data):self.events.append({'device':p,'bytes':m})
+     except BlockingIOError:pass
+     except OSError:os.close(fd);self.devices.pop(p,None)
+    self.events=self.events[-2048:]
+   time.sleep(.012)
+ def drain(self):
+  with self.lock:
+   out={'devices':[{'id':p,'name':'ALSA '+pathlib.Path(p).name} for p in sorted(self.devices)],'events':self.events};self.events=[];return out
+midi=RawMidi()
+class Handler(SimpleHTTPRequestHandler):
+ def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT/'web'),**kw)
+ def do_GET(self):
+  path=urllib.parse.urlsplit(self.path).path
+  if path=='/api/midi':
+   payload=json.dumps(midi.drain()).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
+  super().do_GET()
+ def end_headers(self):
+  self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'");self.send_header('X-Content-Type-Options','nosniff');super().end_headers()
+ def log_message(self,*args):pass
+ def guess_type(self,path):return 'text/javascript' if str(path).endswith('.mjs') else super().guess_type(path)
+def main():
+ parser=argparse.ArgumentParser();parser.add_argument('--serve',action='store_true');parser.add_argument('--port',type=int,default=17643);args=parser.parse_args()
+ server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler);threading.Thread(target=midi.poll,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/';print(url,flush=True)
+ if args.serve:
+  try:server.serve_forever()
+  except KeyboardInterrupt:pass
+ else:
+  browser=next((p for name in ['chromium','chromium-browser','google-chrome-stable'] if (p:=shutil.which(name))),None)
+  if not browser:sys.exit('Install Chromium and retry, or use --serve.')
+  threading.Thread(target=server.serve_forever,daemon=True).start();profile=pathlib.Path(os.environ.get('XDG_DATA_HOME',pathlib.Path.home()/'.local/share'))/'piano-sight-reading'/'chromium';profile.mkdir(parents=True,exist_ok=True)
+  try:subprocess.run([browser,'--app='+url,'--user-data-dir='+str(profile),'--no-first-run','--disable-background-networking','--disable-sync','--disable-component-update','--disable-features=Translate','--window-size=1360,850'],check=True)
+  finally:server.shutdown()
+ midi.stop=True;server.server_close()
+if __name__=='__main__':main()
