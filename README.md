@@ -43,6 +43,8 @@ Alternative source installation: extract the source archive, enter its directory
 
 ## Practice
 
+Using your keyboard’s own speakers? Uncheck **Software piano sound** above the keys. This silences piano samples for MIDI, on-screen keys and demos. MIDI input, scoring, the moving cursor, count-in and metronome keep working. The browser remembers this setting separately from lesson progress.
+
 Plug in a USB MIDI keyboard, choose the input in the toolbar, and start. The course resumes the last selected lesson. Click keys to play without hardware. In wait mode, click chord notes one at a time with a mouse. On touch or MIDI, hold all chord notes together. A shared pitch across staves needs only one strike. In real-time mode start after the count-in; choose tempo before starting. Theory and course dialogs return to the same score. Next advances immediately. The first-read passages mark previews and preserve first-attempt results. Restart resets the current attempt. A pitch score of 80% or more earns a completion mark. Weaker retries keep earlier passes. The first finished attempt is recorded even if it falls below the threshold.
 
 Choose **Course → Export progress** to save a local JSON backup. **Import progress** asks before replacing progress. Older saves retain first attempts and previews. The app recalculates completion from the recorded first and latest scores. A passing attempt overwritten by an older version cannot be recovered if neither saved score passes.
