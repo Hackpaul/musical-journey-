@@ -57,7 +57,7 @@ test('prefer a connected instrument over Linux loopback, even when loopback is f
  assert.equal(selectInput([loop],'14'),loop);
 });
 
-test('cursor holds a chord until its last release and skips rests',()=>{
+test('cursor holds a released chord through silence and mistakes, then skips rests',()=>{
  const moves=[];
  const w=new WaitEngine(lesson,i=>moves.push(i));
  w.input(60,true);
@@ -68,8 +68,12 @@ test('cursor holds a chord until its last release and skips rests',()=>{
  w.input(61,true);
  assert.deepEqual(moves,[]);
  w.input(64,false);
- assert.deepEqual(moves,[2]);
+ w.input(61,false);
+ w.input(62,true);
+ w.input(62,false);
+ assert.deepEqual(moves,[]);
  w.input(60,true);
+ assert.deepEqual(moves,[2]);
  assert.equal(w.done,true);
  assert.equal(w.visibleIndex,2);
 });
@@ -84,5 +88,22 @@ test('cursor follows legato attacks without jumping ahead or doubling back',()=>
  w.input(60,false);
  assert.equal(w.visibleIndex,1);
  w.input(62,false);
+ assert.equal(w.visibleIndex,1);
+ w.input(64,true);
  assert.equal(w.visibleIndex,2);
+});
+
+test('every course event keeps the cursor after release until the next matching note-on',()=>{
+ for(const l of course){
+  const w=new WaitEngine(l);
+  for(const [i,e] of l.events.entries()){
+   for(const pitch of e.pitches){
+    w.input(pitch,true,true);
+    assert.equal(w.visibleIndex,i,l.id);
+    w.input(pitch,false);
+    assert.equal(w.visibleIndex,i,l.id);
+   }
+  }
+  assert.ok(w.done,l.id);
+ }
 });
