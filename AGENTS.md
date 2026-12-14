@@ -23,17 +23,8 @@ Remote main contains the portable runtime, not the full development tree. README
 | `docs/SOURCES.md`, `docs/repertoire.json`, `LICENSE` | Pedagogy, provenance and licensing |
 | `docs/VERIFICATION.md` | Historical verification and limitations |
 
-### Development files missing from remote main
-The earlier full v0.1.2 source archive `piano-sight-reading-fedora-source.zip` or Git bundle `piano-sight-reading-fedora.bundle` contains these paths. The remote representative paths for generators, tests, RPM spec and CI returned 404. Restore development files from the full source before major work; preserve current runtime files and remote history. The earlier local development commit is `04d471d`, not the remote upload commit.
-
-- `tools/build_course.py`: authored motifs, rhythms, stages, hymn excerpts; generates course JSON, MusicXML and engraved SVGs.
-- `tools/build_audio.py`: FluidSynth sample generation.
-- `tests/engine.test.mjs`, `tests/test_course.py`: JS engine and Python curriculum/MIDI tests.
-- `packaging/`: desktop entry, icon, RPM spec and portable launcher.
-- `tools/build_deb.sh`, `tools/build_portable.sh`, `tools/build_rpm.sh`, `tools/build_appimage.sh`: distribution builders.
-- `.github/workflows/linux.yml`: Linux validation and package CI.
-
-Do not assume a file exists simply because README refers to it. Do not blindly replace existing files when restoring these directories.
+### Development files
+The runtime upload omitted the development tree. Tests, generators and the Debian builder were recovered from a matching local 0.1.1 runtime and adapted. Portable, RPM and AppImage scripts were reconstructed for 0.1.2. Run the Node and Python tests before building packages. Keep generated assets synchronized when changing the curriculum.
 
 ## 3. Runtime architecture
 ```mermaid
@@ -61,16 +52,16 @@ No npm dependencies or third-party Python runtime packages. Python serves `web/`
 `load()` stops previous playback, selects lesson, sets defaults and cursor; `begin()` starts wait or count-in/real mode; `input()` controls pressed keys, audio and scoring; `cursor()` uses anchors; `finish()` stores results and focuses Next; `demo()` plays notes at tick-derived times; `openTheory()`/`theoryDone()` handle stage theory. Phase values: idle, wait, count, real, demo, done. Preserve timer/generation cancellation, separate pressed/hint states, and first-reading preview warnings.
 
 ### Scoring
-`WaitEngine` requires fresh simultaneous target pitches, records wrong notes and skips rests. `RealEngine` uses elapsed monotonic milliseconds, stage-dependent onset tolerance, pitch matching, durations and chord groups. The current rhythm metric is note-duration accuracy, not a complete rhythm model. Wait mode does not establish rhythmic mastery. Extend pure engine tests when changing scoring.
+`WaitEngine` requires fresh simultaneous MIDI/touch target pitches and accumulates mouse clicks only within the current event, records wrong notes and skips rests. `RealEngine` uses elapsed monotonic milliseconds, stage-dependent onset tolerance, pitch matching, durations and chord groups. Scoring and demos use playableNotes() to merge same-key unisons and end sustained notes at the next strike. The current rhythm metric is note-duration accuracy, not a complete rhythm model. Wait mode does not establish rhythmic mastery. Extend pure engine tests when changing scoring.
 
 ### MIDI
-`connectMidi()` attempts `navigator.requestMIDIAccess()` first; `connectWeb()` selects connected devices and handles state changes. Without a connected Web MIDI input, the client polls `/api/midi` approximately every 35 ms. Python `RawMidi` polls `/dev/snd/midiC*D*`; `MidiParser` parses raw messages. Endpoint returns `{devices:[{id,name}],events:[{device,bytes}]}`. `midiMessage()` decodes note on/off, zero velocity note-on and CC64; `midi()` forwards to input or sustain. Avoid duplicate input and stuck notes on backend changes/disconnects. Do not globally relax device permissions.
+`connectMidi()` attempts `navigator.requestMIDIAccess()` first; `connectWeb()` selects connected devices and handles state changes. Without a connected Web MIDI input, the client polls `/api/midi` approximately every 35 ms. While fallback requests are active (500 ms lease), Python `RawMidi` polls `/dev/snd/midiC*D*`; `MidiParser` parses raw messages. Endpoint returns `{devices:[{id,name}],events:[{device,bytes}]}`. `midiMessage()` decodes note on/off, zero velocity note-on and CC64; `midi()` forwards to input or sustain. Avoid duplicate input and stuck notes on backend changes/disconnects. Do not globally relax device permissions.
 
 ### Audio
 `Piano` in app.mjs uses AudioContext, sample cache, gain and compressor. `init()`, `sample()`, `warm()`, `on()`, `off()`, `releasePedal()`, `silence()` and `click()` own sound behavior. Velocity threshold 78 selects sample layer. Live and demo voices are separated; sustain applies to live sound. First gesture unlocks audio. The oscillator is metronome-only, not the piano. Sample generation uses the bundled TimGM6mb bank, 176 WAVs, two layers across 88 keys. Preserve licensing.
 
 ### Persistence
-localStorage key `piano-sight-v1`: `index`, `complete`, `first`, `theory`, optional `preview` and `midi`. First completed attempt is separate from later attempts; preview records whether a first-read answer was heard. Browser origin/profile changes can hide progress. Do not casually change storage schema, port, profile or IDs. Test migration before changing any of these.
+localStorage key `piano-sight-v1`: `index`, `complete`, `first`, `theory`, optional `preview` and `midi`. web/progress.mjs validates backups and legacy localStorage records. Completion requires 80% pitch and persists across weaker retries. First finished attempt is separate from later attempts; preview records whether a first-read answer was heard. Browser origin/profile changes can hide progress. Do not casually change storage schema, port, profile or IDs. Test migration before changing any of these.
 
 ## 5. Agent task routing
 | Task | Read first | Also check |
@@ -104,7 +95,7 @@ python3 -m unittest discover -s tests -v
 ```
 Historical baseline: 6 Node and 9 Python tests passed; not a new remote test run. Validate 400 unique IDs, stage counts, durations, score/event consistency, engraving anchors, source records and 176 sample files. Run HTTP startup smoke tests for index, engine, course, SVG, WAV, MIDI endpoint. Inspect actual GUI screenshots and test navigation, audio and persistence. Test real MIDI hardware separately.
 
-Full-source packaging commands: `tools/build_deb.sh dist`, `tools/build_portable.sh dist`, `tools/build_rpm.sh dist` (rpmbuild required), `APPIMAGETOOL=/path/to/appimagetool tools/build_appimage.sh dist` (host Python and Chromium still required). Linux CI is in full-source archive, not current remote runtime. Do not claim unrun tests or unbuilt packages as successful. Check git status, branch, remote and diff; never force-push or overwrite unrelated work. Keep secrets out of commits.
+Full-source packaging commands: `tools/build_deb.sh dist`, `tools/build_portable.sh dist`, `tools/build_rpm.sh dist` (rpmbuild required), `APPIMAGETOOL=/path/to/appimagetool tools/build_appimage.sh dist` (host Python and Chromium still required). The GitHub Actions workflow is still missing. Do not claim unrun tests or unbuilt packages as successful. Check git status, branch, remote and diff; never force-push or overwrite unrelated work. Keep secrets out of commits.
 
 ## 8. Known gaps / priorities
 Static engraving and short exercises do not implement ties, slurs, repeats, triplets, beams, dynamics, articulation, pedal markings or multi-system scrolling. Wait mode skips rests and does not enforce held notes/ties. Real-time mode lacks expression scoring. Hints are stage-based rather than performance-adaptive. Curriculum is pattern-generated and needs musical/pedagogical review; Tamil Christian-inspired studies are original rather than verified traditional repertoire. Full GUI, physical MIDI, actual audio latency, Fedora desktop/PipeWire and Windows remain unverified. Linux portable and DEB builds succeeded historically; RPM/AppImage build scripts existed but actual packages were not verified. Prioritize educational quality and single-screen workflow; do not introduce unlicensed commercial music or audio.

@@ -26,7 +26,7 @@ sudo dnf install ./dist/piano-sight-reading-0.1.2-1*.noarch.rpm
 piano-sight-reading
 ```
 
-The AppImage build script requires the official `appimagetool` executable from https://github.com/AppImage/appimagetool/releases. Run `APPIMAGETOOL=/absolute/path/to/appimagetool ./tools/build_appimage.sh dist`. This is an app-only AppImage: host Python 3 and Chromium are still required. Neither RPM nor AppImage was built in the restricted development environment; the portable archive was built and tested at the HTTP service level. CI is configured for these formats, but has not run remotely.
+The AppImage build script requires the official `appimagetool` executable from https://github.com/AppImage/appimagetool/releases. Run `APPIMAGETOOL=/absolute/path/to/appimagetool ./tools/build_appimage.sh dist`. This is an app-only AppImage: host Python 3 and Chromium are still required. Run the tests and package builds manually. This checkout has no active GitHub Actions workflow.
 
 ### Debian / Ubuntu
 
@@ -43,7 +43,9 @@ Alternative source installation: extract the source archive, enter its directory
 
 ## Practice
 
-Plug in a USB MIDI keyboard, choose the input in the toolbar, and start. The course resumes the last selected lesson. Click keys to play without hardware. In wait mode press all required chord notes together. In real-time mode start after the count-in; choose tempo before starting. Theory and course dialogs return to the same score. Next advances immediately. The first-read passages mark previews and preserve first-attempt results. Restart resets an attempt, not recorded progress.
+Plug in a USB MIDI keyboard, choose the input in the toolbar, and start. The course resumes the last selected lesson. Click keys to play without hardware. In wait mode, click chord notes one at a time with a mouse. On touch or MIDI, hold all chord notes together. A shared pitch across staves needs only one strike. In real-time mode start after the count-in; choose tempo before starting. Theory and course dialogs return to the same score. Next advances immediately. The first-read passages mark previews and preserve first-attempt results. Restart resets the current attempt. A pitch score of 80% or more earns a completion mark. Weaker retries keep earlier passes. The first finished attempt is recorded even if it falls below the threshold.
+
+Choose **Course → Export progress** to save a local JSON backup. **Import progress** asks before replacing progress. Older saves retain first attempts and previews. The app recalculates completion from the recorded first and latest scores. A passing attempt overwritten by an older version cannot be recovered if neither saved score passes.
 
 ## MIDI troubleshooting
 
@@ -56,7 +58,8 @@ No npm install or runtime Python package dependencies. From the project root:
 ```sh
 node --test tests/engine.test.mjs
 python3 -m unittest discover -s tests -v
-tools/build_deb.sh dist
+tools/build_portable.sh dist
+tools/build_deb.sh dist  # requires dpkg-deb
 ```
 
 Regenerate assets on Debian with these build-only dependencies (network needed to install them): `texlive-music`, `texlive-latex-base`, `texlive-latex-recommended`, `libfluidsynth3`, `timgm6mb-soundfont`, Python with PyMuPDF installed. Use `python tools/build_course.py` and `python tools/build_audio.py`. The audio builder uses the original TimGM6mb bank under `assets/`. No fonts are redistributed; rendered score SVGs contain paths.
@@ -66,17 +69,3 @@ Architecture: Python stdlib loopback HTTP launcher + Chromium app window, JavaSc
 ## Curriculum and licenses
 
 400 exercise records and MusicXML scores, across 15 stages. Includes original pattern-based melodic, rhythm, grand-staff, hymn, gospel, worship, Tamil Christian-inspired and jazz studies; two public-domain tune excerpts in progressively different arrangements. See `docs/SOURCES.md`, `docs/repertoire.json`, and `docs/VERIFICATION.md`. Code GPL-2.0-only; original educational content CC0-1.0; sample bank GPL-2 with attribution.
-
-## GitHub delivery
-
-Requested destination: https://github.com/Hackpaul/musical-journey- (Paul Raj / Hackpaul). The application is independent of previous music-learning apps. The repository was initially empty. Local Git networking is unavailable in the build environment, and the connector rejected the initial commit (HTTP 403). Use the Git bundle to retain local history.
-
-```sh
-git clone piano-sight-reading-fedora.bundle piano-sight-reading
-cd piano-sight-reading
-git remote set-url origin https://github.com/Hackpaul/musical-journey-.git
-git ls-remote origin
-git push -u origin main
-```
-
-The included Actions workflow validates the course and is configured to build DEB, portable, RPM and app-only AppImage artifacts. See docs/VERIFICATION.md for verified functionality and limitations.
