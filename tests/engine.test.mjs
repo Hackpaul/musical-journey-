@@ -44,3 +44,15 @@ test('old progress keeps first attempts and restores previous passing results',(
  assert.throws(()=>readProgress({index:400},course));
  assert.throws(()=>readProgress({complete:{unknown:pass}},course));
 });
+
+import {selectInput,isThrough} from '../web/midi.mjs';
+test('prefer a connected instrument over Linux loopback, even when loopback is first',()=>{
+ const loop={id:'14',name:'Midi Through Port-0'};
+ const keyboard={id:'24',name:'Digital Keyboard MIDI 1'};
+ const other={id:'25',name:'Other USB keyboard'};
+ assert.equal(isThrough(loop),true);
+ assert.equal(selectInput([loop,keyboard]),keyboard);
+ assert.equal(selectInput([loop,keyboard,other],'25'),other);
+ assert.equal(selectInput([loop],'24'),undefined);
+ assert.equal(selectInput([loop],'14'),loop);
+});

@@ -13,7 +13,7 @@ Remote main contains the portable runtime, not the full development tree. README
 | `launcher.py` | Python loopback server, browser launch, Linux raw MIDI fallback |
 | `web/index.html` | Toolbar, score, dialogs and piano DOM |
 | `web/style.css` | Reference layout, responsive proportions, visual states |
-| `web/app.mjs` | UI coordination, input, playback, sampled audio, theory, progress |
+| `web/app.mjs` | UI coordination, input, playback, sampled audio, theory, progress (loaded via web/startup.mjs) |
 | `web/engine.mjs` | Independent wait/real-time scoring and MIDI decoding |
 | `web/course.json` | Ordered generated lesson bank |
 | `web/engraved/<id>.svg` | Static engraved notation, synchronized with cursor anchors |
@@ -55,7 +55,7 @@ No npm dependencies or third-party Python runtime packages. Python serves `web/`
 `WaitEngine` requires fresh simultaneous MIDI/touch target pitches and accumulates mouse clicks only within the current event, records wrong notes and skips rests. `RealEngine` uses elapsed monotonic milliseconds, stage-dependent onset tolerance, pitch matching, durations and chord groups. Scoring and demos use playableNotes() to merge same-key unisons and end sustained notes at the next strike. The current rhythm metric is note-duration accuracy, not a complete rhythm model. Wait mode does not establish rhythmic mastery. Extend pure engine tests when changing scoring.
 
 ### MIDI
-`connectMidi()` attempts `navigator.requestMIDIAccess()` first; `connectWeb()` selects connected devices and handles state changes. Without a connected Web MIDI input, the client polls `/api/midi` approximately every 35 ms. While fallback requests are active (500 ms lease), Python `RawMidi` polls `/dev/snd/midiC*D*`; `MidiParser` parses raw messages. Endpoint returns `{devices:[{id,name}],events:[{device,bytes}]}`. `midiMessage()` decodes note on/off, zero velocity note-on and CC64; `midi()` forwards to input or sustain. Avoid duplicate input and stuck notes on backend changes/disconnects. Do not globally relax device permissions.
+`connectMidi()` attempts `navigator.requestMIDIAccess()` first; `connectWeb()` selects connected devices and handles state changes. Automatic selection skips MIDI Through (web/midi.mjs). Without a usable Web MIDI input, while permission is pending or when the user selects ALSA, the client polls `/api/midi` approximately every 35 ms. While fallback requests are active (500 ms lease), Python `RawMidi` polls `/dev/snd/midiC*D*`; `MidiParser` parses raw messages. Endpoint returns `{devices:[{id,name}],events:[{device,bytes}]}`. `midiMessage()` decodes note on/off, zero velocity note-on and CC64; `midi()` forwards to input or sustain. Avoid duplicate input and stuck notes on backend changes/disconnects. Do not globally relax device permissions.
 
 ### Audio
 `Piano` in app.mjs uses AudioContext, sample cache, gain and compressor. `init()`, `sample()`, `warm()`, `on()`, `off()`, `releasePedal()`, `silence()` and `click()` own sound behavior. Velocity threshold 78 selects sample layer. Live and demo voices are separated; sustain applies to live sound. First gesture unlocks audio. The oscillator is metronome-only, not the piano. Sample generation uses the bundled TimGM6mb bank, 176 WAVs, two layers across 88 keys. Preserve licensing.

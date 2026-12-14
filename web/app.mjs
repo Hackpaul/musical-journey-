@@ -1,10 +1,11 @@
-import {playableNotes,WaitEngine,RealEngine,midiMessage,pitchName} from './engine.mjs';
-const $=id=>document.getElementById(id), course=await fetch('course.json').then(r=>r.json());
+import {playableNotes,WaitEngine,RealEngine,midiMessage,pitchName} from './engine.mjs?v=2';
+import {selectInput,isThrough} from './midi.mjs';
+const $=id=>document.getElementById(id), course=await fetch('course.json',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Course HTTP '+r.status);return r.json()});
 const stages=[...new Set(course.map(e=>e.stage))];import {readProgress} from './progress.mjs';
 const storageKey='piano-sight-v1';
 let state=readProgress({},course);
 try{state=readProgress(JSON.parse(localStorage.getItem(storageKey)||'{}'),course)}catch{}
-let lesson,index,wait,real,phase='idle',frame=0,timers=[],startTime=0,pedal=false,midiAccess=null,midiPort=null,midiFallback=false;let generation=0;let pressed=new Set(),keys=new Map(),pointerKeys=new Map();function save(){
+let lesson,index,wait,real,phase='idle',frame=0,timers=[],startTime=0,pedal=false,midiAccess=null,midiPort=null;let generation=0;let pressed=new Set(),keys=new Map(),pointerKeys=new Map();function save(){
  try{localStorage.setItem(storageKey,JSON.stringify(state));}
  catch{$('storageWarning').hidden=false;}
 }
@@ -31,7 +32,7 @@ $('progressFile').onchange=async e=>{
  state=restored;
  $('courseDialog').close();
  load(state.index);
- if(midiAccess&&!midiFallback)connectWeb();
+ connectWeb();
 };
 class Piano{
  constructor(){this.cache=new Map();this.voices=new Map();this.sustained=new Set();}
@@ -62,72 +63,85 @@ async function demo(){if(lesson.firstRead&&!state.first[lesson.id]&&!confirm('Th
 function openTheory(){$('theoryTitle').textContent=lesson.objective;$('theoryText').textContent=lesson.theory;$('theoryScore').src=lesson.image;$('theoryKeys').textContent='Opening position: '+lesson.events.find(e=>e.pitches.length)?.pitches.map(pitchName).join(' + ');$('theoryDialog').showModal();}function theoryDone(){state.theory[lesson.stage]=true;save();$('theoryDialog').close();}
 $('theoryBtn').onclick=openTheory;$('theoryGo').onclick=theoryDone;$('theoryHear').onclick=()=>{$('theoryDialog').close();demo();};for(let b of document.querySelectorAll('[data-close]'))b.onclick=()=>$(b.dataset.close).close();$('prev').onclick=()=>load(state.index-1);$('next').onclick=()=>load(state.index+1,true);$('restart').onclick=()=>load(state.index);$('start').onclick=begin;$('play').onclick=demo;$('stop').onclick=()=>{stop();for(let [p,k] of keys)if(!pressed.has(p))k.classList.remove('down');};$('mode').onchange=()=>{stop();wait=new WaitEngine(lesson,cursor);cursor(wait.index);};$('hints').onchange=()=>cursor(index);$('bpm').onchange=()=>{if(phase!=='idle')stop();};
 for(let s of stages){let o=document.createElement('option');o.value=s;o.textContent=`Stage ${s} · ${course.find(e=>e.stage===s).objective}`;$('stageSelect').append(o);}function list(){let s=+$('stageSelect').value;$('lessonList').replaceChildren();for(let [i,e] of course.entries())if(e.stage===s){let b=document.createElement('button');b.className=i===state.index?'current':'';b.textContent=`${state.complete[e.id]?'✓ ':''}${e.title}`;b.onclick=()=>{$('courseDialog').close();load(i,true);};$('lessonList').append(b);}}$('stageSelect').onchange=list;$('courseBtn').onclick=()=>{$('stageSelect').value=lesson.stage;list();$('courseDialog').showModal();};
-function midi(bytes){let m=midiMessage(bytes);if(!m)return;if(m.kind==='pedal'){pedal=m.down;if(!pedal)audio.releasePedal();}else input(m.pitch,m.kind==='on',m.velocity);}
+function midi(bytes){let m=midiMessage(bytes);if(!m)return;
+ if(m.kind==='on')$('midiActivity').textContent='MIDI · '+pitchName(m.pitch);
+if(m.kind==='pedal'){pedal=m.down;if(!pedal)audio.releasePedal();}else input(m.pitch,m.kind==='on',m.velocity);}
 function releaseInput(){
  for(const p of [...pressed])input(p,false,0);
  pedal=false;
  audio.releasePedal();
 }
+let explicitThrough=false;
+let rawDevices=[],activeInput='',connectionVersion=0;
+const rawMode='alsa';
 function connectWeb(){
- const list=[...midiAccess.inputs.values()].filter(p=>p.state==='connected');
- const chosen=list.find(p=>p.id===state.midi)||list[0];
- if(!chosen&&midiFallback)return;
- if(midiPort!==chosen||midiFallback)releaseInput();
- if(midiPort)midiPort.onmidimessage=null;
- midiPort=chosen;
- midiFallback=false;
- $('midi').replaceChildren(...list.map(p=>new Option(p.name||'USB MIDI',p.id)));
- if(!chosen){
-  $('midi').append(new Option('MIDI disconnected',''));
-  return;
+ const ports=[...(midiAccess?.inputs.values()||[])].filter(p=>p.state==='connected');
+ const forceRaw=state.midi===rawMode||state.midi?.startsWith('/dev/snd/');
+ const saved=ports.find(p=>p.id===state.midi);
+ const preferred=saved&&isThrough(saved)&&!explicitThrough?undefined:state.midi;
+ const chosen=forceRaw?null:selectInput(ports,preferred);
+ if(chosen)rawDevices=[];
+ const raw=rawDevices.find(d=>d.id===state.midi)||rawDevices[0];
+ const selected=chosen?.id||raw?.id||'';
+ if(midiPort!==(chosen||null)||selected!==activeInput){
+  connectionVersion++;
+  releaseInput();
+  $('midiActivity').textContent='';
+  const previous=midiPort;
+  midiPort=chosen||null;
+  activeInput=selected;
+  if(previous&&previous!==midiPort){
+   previous.onmidimessage=null;
+   previous.close().catch(()=>{});
+  }
+  if(midiPort)midiPort.onmidimessage=e=>midi(e.data);
  }
- $('midi').value=chosen.id;
- chosen.onmidimessage=e=>midi(e.data);
+ const menu=$('midi');
+ const options=ports.map(p=>new Option(p.name||'USB MIDI',p.id));
+ if(!chosen)options.push(...rawDevices.map(d=>new Option(d.name,d.id)));
+ if(!selected)options.unshift(new Option('No MIDI input',''));
+ options.push(new Option('Auto-detect','auto'),new Option('Use Linux ALSA',rawMode));
+ menu.replaceChildren(...options);
+ menu.value=selected;
+ menu.title=selected?'MIDI input: '+menu.selectedOptions[0].text:'Connect a keyboard or choose an input';
 }
 $('midi').onchange=()=>{
- releaseInput();
- state.midi=$('midi').value;
+ const choice=$('midi').value;
+ explicitThrough=true;
+ state.midi=choice==='auto'?undefined:choice;
  save();
- if(midiAccess&&!midiFallback)connectWeb();
+ connectWeb();
 };
 function updateRaw({devices,events}){
- const menu=$('midi');
- const ids=devices.map(d=>d.id);
- if(!ids.length){
-  if(midiFallback){
-   releaseInput();
-   menu.replaceChildren(new Option('MIDI disconnected',''));
-  }
-  midiFallback=false;
-  return;
+ if(devices.length!==rawDevices.length||devices.some((d,i)=>d.id!==rawDevices[i].id||d.name!==rawDevices[i].name)){
+  rawDevices=devices;
+  connectWeb();
  }
- midiFallback=true;
- const selected=ids.includes(state.midi)?state.midi:ids[0];
- if(selected!==menu.value)releaseInput();
- if(ids.join('|')!==[...menu.options].map(o=>o.value).join('|')){
-  menu.replaceChildren(...devices.map(d=>new Option(d.name,d.id)));
- }
- menu.value=selected;
- for(const e of events)if(e.device===selected)midi(e.bytes);
+ if(!midiPort)for(const e of events)if(e.device===activeInput)midi(e.bytes);
 }
-async function connectMidi(){
- try{
-  if(navigator.requestMIDIAccess){
+function connectMidi(){
+ // A pending permission prompt or a loopback-only list must not block ALSA.
+ connectWeb();
+ async function requestWeb(){
+  try{
+   if(!navigator.requestMIDIAccess)return;
    midiAccess=await navigator.requestMIDIAccess({sysex:false});
    midiAccess.onstatechange=connectWeb;
    connectWeb();
-  }
- }catch{}
+  }catch{ /* Linux fallback stays active. */ }
+ }
  async function poll(){
+  const version=connectionVersion;
   try{
    if(!midiPort){
-    const data=await fetch('api/midi',{cache:'no-store'}).then(r=>r.json());
-    if(!midiPort)updateRaw(data);
+    const data=await fetch('api/midi',{cache:'no-store',signal:AbortSignal.timeout(2000)}).then(r=>r.json());
+    if(!midiPort&&version===connectionVersion)updateRaw(data);
    }
-  }catch{if(!midiPort)updateRaw({devices:[],events:[]});}
-  finally{setTimeout(poll,35);}
+  }catch{if(!midiPort&&version===connectionVersion)updateRaw({devices:[],events:[]});}
+  finally{setTimeout(poll,midiPort?250:35);}
  }
- poll();
+ requestWeb();
+ setTimeout(poll,350);
 }
 window.addEventListener('blur',releaseInput);
 load(state.index);

@@ -17,6 +17,14 @@ class MidiParser:
    self.data.append(b);size=1 if self.status&240 in (192,208) else 2
    if len(self.data)==size:out.append([self.status,*self.data]);self.data=[]
   return out
+def device_name(path):
+ name=pathlib.Path(path).name
+ card=name.split('C')[-1].split('D')[0]
+ try:
+  label=pathlib.Path('/proc/asound/card'+card+'/id').read_text().strip()
+  return f'ALSA {label} ({name})'
+ except OSError:return 'ALSA '+name
+
 class RawMidi:
  def __init__(self):self.devices={};self.events=[];self.lock=threading.Lock();self.stop=False;self.until=0
  def poll(self):
@@ -43,7 +51,7 @@ class RawMidi:
    now=time.monotonic()
    if now>=self.until:self.events.clear()
    self.until=now+0.5
-   out={'devices':[{'id':p,'name':'ALSA '+pathlib.Path(p).name} for p in sorted(self.devices)],'events':self.events};self.events=[];return out
+   out={'devices':[{'id':p,'name':device_name(p)} for p in sorted(self.devices)],'events':self.events};self.events=[];return out
 midi=RawMidi()
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT/'web'),**kw)
@@ -51,8 +59,13 @@ class Handler(SimpleHTTPRequestHandler):
   path=urllib.parse.urlsplit(self.path).path
   if path=='/api/midi':
    payload=json.dumps(midi.drain()).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
+  if path.endswith(('/', '.html', '.mjs', '.css')):
+   del self.headers['If-Modified-Since']
   super().do_GET()
  def end_headers(self):
+  # Avoid mixing cached markup and modules after changing branches.
+  if urllib.parse.urlsplit(self.path).path.endswith(('/', '.html', '.mjs', '.css')):
+   self.send_header('Cache-Control','no-store')
   self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'");self.send_header('X-Content-Type-Options','nosniff');super().end_headers()
  def log_message(self,*args):pass
  def guess_type(self,path):return 'text/javascript' if str(path).endswith('.mjs') else super().guess_type(path)
@@ -66,7 +79,7 @@ def main():
   browser=next((p for name in ['chromium','chromium-browser','google-chrome-stable'] if (p:=shutil.which(name))),None)
   if not browser:sys.exit('Install Chromium and retry, or use --serve.')
   threading.Thread(target=server.serve_forever,daemon=True).start();profile=pathlib.Path(os.environ.get('XDG_DATA_HOME',pathlib.Path.home()/'.local/share'))/'piano-sight-reading'/'chromium';profile.mkdir(parents=True,exist_ok=True)
-  try:subprocess.run([browser,'--app='+url,'--user-data-dir='+str(profile),'--no-first-run','--disable-background-networking','--disable-sync','--disable-component-update','--disable-features=Translate','--window-size=1360,850'],check=True)
+  try:subprocess.run([browser,'--app='+url+'?startup=2','--user-data-dir='+str(profile),'--no-first-run','--disable-background-networking','--disable-sync','--disable-component-update','--disable-features=Translate','--window-size=1360,850'],check=True)
   finally:server.shutdown()
  midi.stop=True;server.server_close()
 if __name__=='__main__':main()
