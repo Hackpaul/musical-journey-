@@ -56,3 +56,33 @@ test('prefer a connected instrument over Linux loopback, even when loopback is f
  assert.equal(selectInput([loop],'24'),undefined);
  assert.equal(selectInput([loop],'14'),loop);
 });
+
+test('cursor holds a chord until its last release and skips rests',()=>{
+ const moves=[];
+ const w=new WaitEngine(lesson,i=>moves.push(i));
+ w.input(60,true);
+ w.input(64,true);
+ assert.equal(w.index,2);
+ assert.equal(w.visibleIndex,0);
+ w.input(60,false);
+ w.input(61,true);
+ assert.deepEqual(moves,[]);
+ w.input(64,false);
+ assert.deepEqual(moves,[2]);
+ w.input(60,true);
+ assert.equal(w.done,true);
+ assert.equal(w.visibleIndex,2);
+});
+
+test('cursor follows legato attacks without jumping ahead or doubling back',()=>{
+ const events=[60,62,64].map(p=>({pitches:[p]}));
+ const w=new WaitEngine({events});
+ w.input(60,true);
+ assert.equal(w.visibleIndex,0);
+ w.input(62,true);
+ assert.equal(w.visibleIndex,1);
+ w.input(60,false);
+ assert.equal(w.visibleIndex,1);
+ w.input(62,false);
+ assert.equal(w.visibleIndex,2);
+});

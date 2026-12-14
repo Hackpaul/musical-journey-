@@ -1,16 +1,29 @@
 export const pitchName = p => ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][p%12]+(Math.floor(p/12)-1);
 export class WaitEngine {
  constructor(lesson,onAdvance=()=>{}) { this.lesson=lesson; this.onAdvance=onAdvance; this.reset(); }
- reset(){this.index=0;this.held=new Set();this.newNotes=new Set();this.clicked=new Set();this.correct=0;this.errors=0;this.done=false;this.skipRests();}
+ reset(){this.index=0;this.held=new Set();this.newNotes=new Set();this.clicked=new Set();this.correct=0;this.errors=0;this.done=false;this.skipRests();this.visibleIndex=this.index;}
  get event(){return this.lesson.events[this.index];}
  skipRests(){while(this.event && !this.event.pitches.length)this.index++;if(!this.event)this.done=true;}
+ // Scoring can accept the next strike while the current key is still down.
+ showTarget(){
+  if(this.done||this.visibleIndex===this.index)return;
+  this.visibleIndex=this.index;
+  this.onAdvance(this.visibleIndex);
+ }
  input(p,down,mouse=false){
   if(this.done)return;
-  if(!down){this.held.delete(p);this.newNotes.delete(p);return;}
+  if(!down){
+   this.held.delete(p);
+   this.newNotes.delete(p);
+   const shown=this.lesson.events[this.visibleIndex];
+   if(!shown.pitches.some(n=>this.held.has(n)))this.showTarget();
+   return;
+  }
   if(this.held.has(p))return;
   this.held.add(p);
   const target=this.event.pitches;
   if(!target.includes(p)){this.errors++;return 'wrong';}
+  this.showTarget(); // Legato: a new correct attack takes focus immediately.
   // Only a mouse can accumulate separate clicks within this one event.
   (mouse ? this.clicked : this.newNotes).add(p);
   if(!target.every(n=>this.clicked.has(n)||this.newNotes.has(n)))return 'partial';
@@ -19,7 +32,6 @@ export class WaitEngine {
   this.newNotes.clear();
   this.clicked.clear();
   this.skipRests();
-  this.onAdvance(this.index);
   return 'correct';
  }
  result(){return {pitch:Math.round(100*this.correct/Math.max(1,this.correct+this.errors)),correct:this.correct,errors:this.errors,complete:this.done};}
