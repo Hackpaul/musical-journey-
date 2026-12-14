@@ -34,18 +34,33 @@ $('progressFile').onchange=async e=>{
  load(state.index);
  connectWeb();
 };
+const soundSwitch=$('pianoSound');
+const soundKey='piano-sight-sound';
+try{soundSwitch.checked=localStorage.getItem(soundKey)!=='off';}catch{}
 class Piano{
  constructor(){this.cache=new Map();this.voices=new Map();this.sustained=new Set();}
- async init(){if(!this.ctx){this.ctx=new AudioContext({latencyHint:'interactive'});this.gain=this.ctx.createGain();this.gain.gain.value=.68;this.comp=this.ctx.createDynamicsCompressor();this.gain.connect(this.comp).connect(this.ctx.destination);}await this.ctx.resume();$('audioStatus').textContent='Local sampled piano';}
+ async init(){if(!this.ctx){this.ctx=new AudioContext({latencyHint:'interactive'});this.gain=this.ctx.createGain();this.gain.gain.value=.68;this.pianoBus=this.ctx.createGain();this.pianoBus.gain.value=soundSwitch.checked?1:0;this.pianoBus.connect(this.gain);this.comp=this.ctx.createDynamicsCompressor();this.gain.connect(this.comp).connect(this.ctx.destination);}await this.ctx.resume();}
  async sample(p,v){let layer=v<78?55:100,k=`${p}-${layer}`;if(!this.cache.has(k))this.cache.set(k,fetch(`audio/${k}.wav`).then(r=>r.arrayBuffer()).then(b=>this.ctx.decodeAudioData(b)).catch(e=>{this.cache.delete(k);throw e;}));return this.cache.get(k);}
- async warm(ps){if(!this.ctx)return;await Promise.allSettled([...new Set(ps)].flatMap(p=>[this.sample(p,55),this.sample(p,100)]));}
- async on(p,v=85,source='live'){let k=source+':'+p;this.off(p,source,true);let voice={};this.voices.set(k,voice);let b;try{await this.init();if(this.voices.get(k)!==voice)return;b=await this.sample(p,v)}catch{return}if(this.voices.get(k)!==voice)return;let n=this.ctx.createBufferSource(),g=this.ctx.createGain();n.buffer=b;g.gain.value=Math.min(1.2,.35+v/115);n.connect(g).connect(this.gain);voice.n=n;voice.g=g;n.onended=()=>{if(this.voices.get(k)===voice)this.voices.delete(k);};n.start();}
+ async warm(ps){if(!soundSwitch.checked||!this.ctx)return;await Promise.allSettled([...new Set(ps)].flatMap(p=>[this.sample(p,55),this.sample(p,100)]));}
+ async on(p,v=85,source='live'){if(!soundSwitch.checked)return;let k=source+':'+p;this.off(p,source,true);let voice={};this.voices.set(k,voice);let b;try{await this.init();if(this.voices.get(k)!==voice)return;b=await this.sample(p,v)}catch{return}if(this.voices.get(k)!==voice)return;let n=this.ctx.createBufferSource(),g=this.ctx.createGain();n.buffer=b;g.gain.value=Math.min(1.2,.35+v/115);n.connect(g).connect(this.pianoBus);voice.n=n;voice.g=g;n.onended=()=>{if(this.voices.get(k)===voice)this.voices.delete(k);};n.start();}
  off(p,source='live',force=false){let k=source+':'+p,v=this.voices.get(k);if(!v)return;if(source==='live'&&pedal&&!force){this.sustained.add(p);return;}this.voices.delete(k);this.sustained.delete(p);if(v.n){let t=this.ctx.currentTime;v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.045);try{v.n.stop(t+.23)}catch{}}}
  releasePedal(){for(let p of [...this.sustained])if(!pressed.has(p))this.off(p,'live',true);this.sustained.clear();}
  silence(source){for(let k of [...this.voices.keys()]){let [s,p]=k.split(':');if(!source||s===source)this.off(+p,s,true);}}
  click(){if(!this.ctx)return;let o=this.ctx.createOscillator(),g=this.ctx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.045,this.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,this.ctx.currentTime+.045);o.connect(g).connect(this.ctx.destination);o.start();o.stop(this.ctx.currentTime+.05);}
 }
-const audio=new Piano();function unlock(){audio.init().then(()=>audio.warm(lesson.notes.filter(n=>n.pitch!==null).map(n=>n.pitch))).catch(()=>{});}document.addEventListener('pointerdown',()=>{if(!audio.ctx&&lesson)unlock()},{once:true});
+const audio=new Piano();
+soundSwitch.onchange=()=>{
+ const enabled=soundSwitch.checked;
+ if(audio.pianoBus){
+  const gain=audio.pianoBus.gain;
+  gain.cancelScheduledValues(audio.ctx.currentTime);
+  gain.setTargetAtTime(enabled?1:0,audio.ctx.currentTime,.004);
+ }
+ if(enabled)unlock();
+ else audio.silence();
+ try{localStorage.setItem(soundKey,enabled?'on':'off');}catch{}
+};
+function unlock(){audio.init().then(()=>audio.warm(lesson.notes.filter(n=>n.pitch!==null).map(n=>n.pitch))).catch(()=>{});}document.addEventListener('pointerdown',()=>{if(!audio.ctx&&lesson)unlock()},{once:true});
 function makeKeyboard(){let white=0;for(let p=21;p<=108;p++){let b=[1,3,6,8,10].includes(p%12),el=document.createElement('button');el.className='key'+(b?' black':'')+(p===60?' middle':'');el.dataset.pitch=p;el.setAttribute('aria-label',pitchName(p));if(b)el.style.left=`${white/52*100-.575}%`;else{white++;if(p%12===0){let s=document.createElement('span');s.textContent=p===60?'C4':pitchName(p);el.append(s);}}el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pointerKeys.set(e.pointerId,p);input(p,true,85,e.pointerType==="mouse")});for(let event of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(event,e=>{if(pointerKeys.get(e.pointerId)===p){pointerKeys.delete(e.pointerId);input(p,false,0)}});$('keyboard').append(el);keys.set(p,el);}}makeKeyboard();
 function cursor(i){clearCollected();index=Math.max(0,Math.min(i,lesson.events.length-1));let e=lesson.events[index];$('cursor').style.left=`${lesson.anchors[index]}%`;$('cursor').style.display='block';$('position').textContent=`Position ${index+1} / ${lesson.events.length}`;let hint=$('hints').value;$('eventLabel').textContent=hint==='off'?'Read the highlighted position':e.pitches.length?e.pitches.map(pitchName).join(' + '):'Rest';for(let [p,el] of keys)el.classList.toggle('hint',hint==='keys'&&e.pitches.includes(p)&&phase!=='demo');}
 function clearCollected(){for(const el of keys.values())el.classList.remove('collected');}
