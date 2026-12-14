@@ -49,7 +49,9 @@ Choose **Course → Export progress** to save a local JSON backup. **Import prog
 
 ## MIDI troubleshooting
 
-Chromium's Web MIDI is attempted first. If unavailable/no devices are exposed, a raw Linux MIDI fallback attempts to read `/dev/snd/midiC*D*`. Check that your device appears with `ls /dev/snd/midiC*D*` and that your logged-in user has read permission. Check distro MIDI permissions or ALSA session configuration if needed; do not run as root. Physical MIDI hardware is not tested in the development environment. A pointer click unlocks the browser audio context. Local piano samples are included; no download required.
+Select **Digital Keyboard** or your instrument's name in the MIDI menu. In automatic mode the app skips Linux MIDI Through and tries ALSA if Web MIDI is blocked, pending or has no instrument. Choose **Use Linux ALSA** to switch manually, or **Auto-detect** to return. Click Start practice to unlock sound. Play middle C and look for **MIDI · C4** above the piano. Keyboard audio output and MIDI input are separate.
+
+Check that your device appears with `ls /dev/snd/midiC*D*` and that your logged-in user has read permission. Check distro MIDI permissions or ALSA session configuration if needed; do not run as root. Physical MIDI hardware is not tested in the development environment. A pointer click unlocks the browser audio context. Local piano samples are included; no download required.
 
 ## Build / tests
 
