@@ -66,7 +66,7 @@ class Handler(SimpleHTTPRequestHandler):
   # Avoid mixing cached markup and modules after changing branches.
   if urllib.parse.urlsplit(self.path).path.endswith(('/', '.html', '.mjs', '.css')):
    self.send_header('Cache-Control','no-store')
-  self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'");self.send_header('X-Content-Type-Options','nosniff');super().end_headers()
+  self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-ancestors 'none'");self.send_header('X-Content-Type-Options','nosniff');super().end_headers()
  def log_message(self,*args):pass
  def guess_type(self,path):return 'text/javascript' if str(path).endswith('.mjs') else super().guess_type(path)
 def main():

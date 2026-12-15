@@ -1,7 +1,7 @@
 # AGENTS.md — Piano Sight Reading
 
 ## 1. Mission and baseline
-Repository: `Hackpaul/musical-journey-`. Remote `main` inspected at `5fe50b0928eb46e7ca2dd976087c3364cf21b3b5` (v0.1.2 runtime). This is a standalone offline sight-reading book, not a DAW or general music-learning platform. Theory is an immediate prerequisite, not a separate course. Preserve the dark navy toolbar, pale engraved score, cyan cursor, full-width keyboard, gold expected keys and cyan pressed keys. Normal flow: learn → sight-read → feedback → Next. No accounts, cloud, ads, uploads, guitar, ear training or unrelated dashboards.
+Repository: `Hackpaul/musical-journey-`. Remote `main` inspected at `5fe50b0928eb46e7ca2dd976087c3364cf21b3b5` (v0.1.2 runtime). This is a standalone offline sight-reading book, not a DAW or general music-learning platform. Theory is an immediate prerequisite, not a separate course. Preserve the dark navy toolbar, pale engraved score, cyan cursor, full-width keyboard, gold expected keys and cyan pressed keys. Normal flow: learn → sight-read → feedback → Next. Only opt-in Firebase level sync (web/sync.mjs, web/sync-ui.mjs, docs/SYNC.md) may use an account and cloud storage. No ads, other uploads, guitar, ear training or unrelated dashboards.
 
 ## 2. Repository map
 Remote main contains the portable runtime, not the full development tree. README, launcher, UI modules, course JSON and a sample SVG matched the local v0.1.2 source by Git blob hash. Both middle-C audio layers and final-stage score/SVG were also found remotely.
