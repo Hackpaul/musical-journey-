@@ -52,34 +52,89 @@ class RawMidi:
    if now>=self.until:self.events.clear()
    self.until=now+0.5
    out={'devices':[{'id':p,'name':device_name(p)} for p in sorted(self.devices)],'events':self.events};self.events=[];return out
-midi=RawMidi()
+midi = RawMidi() if sys.platform.startswith('linux') else None
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT/'web'),**kw)
  def do_GET(self):
   path=urllib.parse.urlsplit(self.path).path
   if path=='/api/midi':
-   payload=json.dumps(midi.drain()).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
+   payload=json.dumps(midi.drain() if midi else {'devices': [], 'events': []}).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
   if path.endswith(('/', '.html', '.mjs', '.css')):
    del self.headers['If-Modified-Since']
   super().do_GET()
  def end_headers(self):
+  if midi and urllib.parse.urlsplit(self.path).path == '/course.json':
+   self.send_header('X-Raw-Midi', 'alsa')
   # Avoid mixing cached markup and modules after changing branches.
   if urllib.parse.urlsplit(self.path).path.endswith(('/', '.html', '.mjs', '.css')):
    self.send_header('Cache-Control','no-store')
   self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'");self.send_header('X-Content-Type-Options','nosniff');super().end_headers()
  def log_message(self,*args):pass
  def guess_type(self,path):return 'text/javascript' if str(path).endswith('.mjs') else super().guess_type(path)
+def find_browser():
+    if sys.platform == 'win32':
+        for relative in (r'Microsoft\Edge\Application\msedge.exe',
+                         r'Google\Chrome\Application\chrome.exe',
+                         r'Chromium\Application\chrome.exe'):
+            for key in ('ProgramFiles(x86)', 'ProgramW6432', 'ProgramFiles', 'LOCALAPPDATA'):
+                if os.environ.get(key):
+                    candidate = pathlib.Path(os.environ[key]) / relative
+                    if candidate.is_file():
+                        return str(candidate)
+        names = ('msedge.exe', 'chrome.exe', 'chromium.exe')
+    else:
+        names = ('chromium', 'chromium-browser', 'google-chrome-stable')
+    return next((path for name in names if (path := shutil.which(name))), None)
+
+
+def profile_dir(browser):
+    if sys.platform == 'win32':
+        base = os.environ.get('LOCALAPPDATA') or pathlib.Path.home() / 'AppData' / 'Local'
+        return pathlib.Path(base) / 'Piano Sight Reading' / pathlib.Path(browser).stem.lower()
+    base = os.environ.get('XDG_DATA_HOME') or pathlib.Path.home() / '.local/share'
+    return pathlib.Path(base) / 'piano-sight-reading' / 'chromium'
+
+
 def main():
- parser=argparse.ArgumentParser();parser.add_argument('--serve',action='store_true');parser.add_argument('--port',type=int,default=17643);args=parser.parse_args()
- server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler);threading.Thread(target=midi.poll,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/';print(url,flush=True)
- if args.serve:
-  try:server.serve_forever()
-  except KeyboardInterrupt:pass
- else:
-  browser=next((p for name in ['chromium','chromium-browser','google-chrome-stable'] if (p:=shutil.which(name))),None)
-  if not browser:sys.exit('Install Chromium and retry, or use --serve.')
-  threading.Thread(target=server.serve_forever,daemon=True).start();profile=pathlib.Path(os.environ.get('XDG_DATA_HOME',pathlib.Path.home()/'.local/share'))/'piano-sight-reading'/'chromium';profile.mkdir(parents=True,exist_ok=True)
-  try:subprocess.run([browser,'--app='+url+'?startup=2','--user-data-dir='+str(profile),'--no-first-run','--disable-background-networking','--disable-sync','--disable-component-update','--disable-features=Translate','--window-size=1360,850'],check=True)
-  finally:server.shutdown()
- midi.stop=True;server.server_close()
-if __name__=='__main__':main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--serve', action='store_true')
+    parser.add_argument('--port', type=int, default=17643)
+    args = parser.parse_args()
+    if not args.serve:
+        browser = find_browser()
+        if not browser:
+            sys.exit('Install Edge, Chrome or Chromium, or run with --serve.')
+        profile = profile_dir(browser)
+        profile.mkdir(parents=True, exist_ok=True)
+
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+    except OSError as error:
+        sys.exit(f'Cannot start on port {args.port}. Close any other piano session. {error}')
+    with server:
+        if midi:
+            threading.Thread(target=midi.poll, daemon=True).start()
+        url = f'http://127.0.0.1:{server.server_port}/'
+        print(url, flush=True)
+        try:
+            if args.serve:
+                server.serve_forever()
+            else:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                try:
+                    subprocess.run([browser, '--app=' + url + '?startup=2',
+                                    '--user-data-dir=' + str(profile), '--no-first-run',
+                                    '--disable-background-networking', '--disable-sync',
+                                    '--disable-component-update', '--disable-features=Translate',
+                                    '--window-size=1360,850'], check=True)
+                finally:
+                    server.shutdown()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if midi:
+                midi.stop = True
+
+
+if __name__ == '__main__':
+    main()

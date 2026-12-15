@@ -1,6 +1,8 @@
 import {playableNotes,WaitEngine,RealEngine,midiMessage,pitchName} from './engine.mjs?v=2';
 import {selectInput,isThrough} from './midi.mjs';
-const $=id=>document.getElementById(id), course=await fetch('course.json',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Course HTTP '+r.status);return r.json()});
+const $=id=>document.getElementById(id), courseResponse=await fetch('course.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+if(!courseResponse.ok)throw Error('Course HTTP '+courseResponse.status);
+const course=await courseResponse.json(), hasAlsa=courseResponse.headers.get('X-Raw-Midi')==='alsa';
 const stages=[...new Set(course.map(e=>e.stage))];import {readProgress} from './progress.mjs';
 const storageKey='piano-sight-v1';
 let state=readProgress({},course);
@@ -94,7 +96,7 @@ let rawDevices=[],activeInput='',connectionVersion=0;
 const rawMode='alsa';
 function connectWeb(){
  const ports=[...(midiAccess?.inputs.values()||[])].filter(p=>p.state==='connected');
- const forceRaw=state.midi===rawMode||state.midi?.startsWith('/dev/snd/');
+ const forceRaw=hasAlsa&&(state.midi===rawMode||state.midi?.startsWith('/dev/snd/'));
  const saved=ports.find(p=>p.id===state.midi);
  const preferred=saved&&isThrough(saved)&&!explicitThrough?undefined:state.midi;
  const chosen=forceRaw?null:selectInput(ports,preferred);
@@ -118,7 +120,8 @@ function connectWeb(){
  const options=ports.map(p=>new Option(p.name||'USB MIDI',p.id));
  if(!chosen)options.push(...rawDevices.map(d=>new Option(d.name,d.id)));
  if(!selected)options.unshift(new Option('No MIDI input',''));
- options.push(new Option('Auto-detect','auto'),new Option('Use Linux ALSA',rawMode));
+ options.push(new Option('Auto-detect','auto'));
+ if(hasAlsa)options.push(new Option('Use Linux ALSA',rawMode));
  menu.replaceChildren(...options);
  menu.value=selected;
  menu.title=selected?'MIDI input: '+menu.selectedOptions[0].text:'Connect a keyboard or choose an input';
@@ -159,7 +162,7 @@ function connectMidi(){
   finally{setTimeout(poll,midiPort?250:35);}
  }
  requestWeb();
- setTimeout(poll,350);
+ if(hasAlsa)setTimeout(poll,350);
 }
 window.addEventListener('blur',releaseInput);
 load(state.index);
