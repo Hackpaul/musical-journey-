@@ -88,3 +88,12 @@ test('delayed sync only advances an untouched idle lesson', () => {
   for(const phase of ['wait','count','real','demo','done'])
     assert.equal(canAdvance(1,1,phase,42,0,false),false);
 });
+
+test('sync ships with Firebase web settings and empty account fields', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const html = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
+  const input = id => html.match(new RegExp('<input id="' + id + '"[^>]*>'))[0];
+  assert.match(input('syncProject'), /value="piano-sight-reading-552a9"/);
+  assert.match(input('syncKey'), /value="AIza[\w-]{35}"/);
+  for (const id of ['syncEmail', 'syncPassword']) assert.doesNotMatch(input(id), /value=/);
+});

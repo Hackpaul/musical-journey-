@@ -2,7 +2,11 @@
 
 Sync is optional. Without setup, practice stays local. The app sends only the highest lesson number passed with at least 80% pitch accuracy to Firestore. Firebase Authentication separately handles sign-in and session information. Your scores, MIDI settings and practice history stay in the browser. The number is the course position from 1 to 400, so passing lesson 42 on one system lets the other open lesson 43. Skipping ahead and passing lesson 80 advances the shared number to 80.
 
-## Once for the laptop
+## Use the configured piano project
+
+The project ID and public web API key are already filled in. If you have the piano account, skip to [Once on each OS](#once-on-each-os). The database rules allow only the registered owner to sync. Never commit passwords, refresh tokens or service account files.
+
+## Optional setup for a different project
 
 1. Open the [Firebase console](https://console.firebase.google.com/) and create a **new, dedicated project**. Keep the free Spark plan. Analytics is optional and unnecessary. Leave billing off.
 2. In **Project settings → General**, register a Web app using the **</>** icon. Skip Hosting. Copy the **projectId** and **apiKey** values from the web configuration. You do not need to install the SDK or paste any scripts.
@@ -13,7 +17,7 @@ Sync is optional. Without setup, practice stays local. The app sends only the hi
 ## Once on each OS
 
 1. Start the updated piano app. In **Course**, export a local backup first. Open **Level sync**.
-2. Enter the same project ID, web API key and Firebase user email and password on both systems. Press **Connect**. Never enter a service account key. The app keeps a refresh token in this browser profile so use only a trusted profile. The password is cleared after sign-in.
+2. Enter your piano email and password. If you set up your own project, expand **Firebase project settings** and replace the defaults with its project ID and web API key on both systems. Press **Connect**. Never enter a service account key. The app keeps a refresh token in this browser profile so use only a trusted profile. The password is cleared after sign-in.
 3. Wait for **Connected** or **Synced** before rebooting. After a pass, check **Course → Level sync**. On the other OS, launch the app online. It advances to the next lesson if behind. **Open lesson** jumps to the shared position manually. Lesson 400 stays on 400. Checkmarks and completion counts reflect local passes only.
 4. To verify, check Firestore → Data → piano → your UID after the first pass. The only application field should be lastCompletedLevel. Opening lessons, previewing or failing does not advance it.
 

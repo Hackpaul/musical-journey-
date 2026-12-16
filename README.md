@@ -53,7 +53,7 @@ Alternative source installation: extract the source archive, enter its directory
 
 ## Optional Windows and Linux sync
 
-Use **Course → Level sync** to share only your highest passed lesson. Follow the [one-time Firebase setup](docs/SYNC.md) on a dedicated free project. Offline practice works without an account. The browser contacts Firebase only after you choose to connect.
+Use **Course → Level sync** to share only your highest passed lesson. The Firebase project is preconfigured. On each OS, enter your piano account email and password and click **Connect**. See [sync instructions](docs/SYNC.md) to use a different project. Offline practice works without an account. The browser contacts Firebase only after you choose to connect.
 
 ## Practice
 
