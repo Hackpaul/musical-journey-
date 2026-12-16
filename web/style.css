@@ -18,5 +18,7 @@ main{min-height:calc(100dvh - 49px);padding:10px 0 0;gap:8px}.lessonbar{padding:
 #syncPanel{margin-top:16px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;font-size:14px}
 #syncPanel summary{cursor:pointer;color:var(--accent)}
 #syncPanel p{line-height:1.45;color:var(--muted)}
+#syncForm details{margin-bottom:12px}
+#syncForm details[open] summary{margin-bottom:8px}
 #syncForm label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #syncForm input{width:60%;min-width:0;color:var(--text);background:#101a2b;border:1px solid var(--border);border-radius:4px;padding:6px}

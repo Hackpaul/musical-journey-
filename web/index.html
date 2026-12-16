@@ -8,9 +8,12 @@
 <summary>Level sync · <span id="syncStatus" role="status">Off</span></summary>
 <p>Only the highest passed lesson goes to Firestore. Scores and settings stay here.</p>
 <form id="syncForm" autocomplete="off">
-<p>Use the same Firebase account on both systems. See docs/SYNC.md for setup. Use a trusted computer because this browser remembers your session.</p>
-<label>Project ID <input id="syncProject" required></label>
-<label>Web API key <input id="syncKey" required></label>
+<p>Sign in with the same piano account on both systems. This browser remembers your session.</p>
+<details>
+<summary>Firebase project settings</summary>
+<label>Project ID <input id="syncProject" value="piano-sight-reading-552a9" required></label>
+<label>Web API key <input id="syncKey" value="AIzaSyCSl_EoGjDmE_CgRiHnpTPuA8utf5EFJEY" required></label>
+</details>
 <label>Firebase user email <input id="syncEmail" type="email" required></label>
 <label>Firebase password <input id="syncPassword" type="password" autocomplete="off" required></label>
 <button id="syncConnect" class="primary">Connect</button>
