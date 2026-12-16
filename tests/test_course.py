@@ -1,6 +1,6 @@
 import unittest,json,collections,pathlib,xml.etree.ElementTree as ET,wave,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));from launcher import MidiParser
-COURSE=json.loads((ROOT/'web/course.json').read_text());COUNTS=[12,25,25,30,25,40,30,25,30,30,30,30,20,25,23]
+COURSE=json.loads((ROOT/'web/course.json').read_text(encoding='utf8'));COUNTS=[12,25,25,30,25,40,30,25,30,30,30,30,20,25,23]
 class CourseTests(unittest.TestCase):
  def test_stage_counts(self):self.assertEqual([sum(e['stage']==s for e in COURSE) for s in range(15)],COUNTS)
  def test_unique_content(self):
@@ -48,7 +48,7 @@ class RawFallbackTests(unittest.TestCase):
    raw.stop=False
    with patch('launcher.time.sleep',side_effect=lambda _:setattr(raw,'stop',True)):
     raw.poll()
-  with patch('launcher.glob.glob',return_value=['fake']), patch('launcher.os.open',return_value=42) as opened, patch('launcher.os.read',return_value=b''), patch('launcher.os.close') as closed:
+  with patch('launcher.os.O_NONBLOCK', 2048, create=True), patch('launcher.glob.glob',return_value=['fake']), patch('launcher.os.open',return_value=42) as opened, patch('launcher.os.read',return_value=b''), patch('launcher.os.close') as closed:
    once()
    opened.assert_not_called()
    raw.drain()

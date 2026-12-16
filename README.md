@@ -1,8 +1,18 @@
 # Piano Sight Reading
 
-A standalone, offline-first Linux practice application. **Version 0.1.2: functional source and course build, not a fully verified production release.** Read `docs/VERIFICATION.md` for gaps and actual test scope.
+A standalone, offline-first Windows and Linux practice application. **Version 0.1.2: functional source and course build, not a fully verified production release.** Read `docs/VERIFICATION.md` for gaps and actual test scope.
 
 ## Install
+
+### Windows
+
+Extract the Windows x64 portable ZIP completely and double-click **run.cmd**. It includes Python 3.13.12 and uses installed Microsoft Edge, Google Chrome or Chromium. Keep the console open during practice. Close the app window when finished. If the browser stays in the background, press Ctrl+C in the console to stop the server.
+
+For a source checkout, install Python 3.10 or later and run `run.cmd`. To use an existing browser profile, run `run.cmd --serve` from Command Prompt and open the printed local address. The default port is 17643. The automatic launcher stores progress in a dedicated browser profile under `%LOCALAPPDATA%\Piano Sight Reading`. Use **Course → Export progress** before switching browsers, ports or computers, then **Import progress** in the new session.
+
+Allow MIDI access in the browser and choose your instrument from the toolbar. Windows uses Web MIDI. If no instrument appears, check the browser permission and reconnect the keyboard. You can also click the on-screen keys.
+
+To rebuild the ZIP, download the [Python x64 embeddable package](https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip) and run `py -3 tools/build_windows.py path\to\python-3.13.12-embed-amd64.zip`. The builder verifies the archive hash and writes the portable ZIP to `dist`. The bundled runtime includes its license in `runtime/LICENSE.txt`.
 
 ### Fedora (recommended portable distribution)
 
@@ -41,6 +51,10 @@ The package requires Python 3 and Chromium (or an equivalent Chromium-based exec
 
 Alternative source installation: extract the source archive, enter its directory, and run `python3 launcher.py`. To use an already-installed browser, run `python3 launcher.py --serve` and open `http://127.0.0.1:17643/`. The loopback server never contacts an external service. Keep the default port to preserve localStorage progress. Press Ctrl+C to stop the server when launched manually.
 
+## Optional Windows and Linux sync
+
+Use **Course → Level sync** to share only your highest passed lesson. The Firebase project is preconfigured. On each OS, enter your piano account email and password and click **Connect**. See [sync instructions](docs/SYNC.md) to use a different project. Offline practice works without an account. The browser contacts Firebase only after you choose to connect.
+
 ## Practice
 
 Using your keyboard’s own speakers? Uncheck **Software piano sound** above the keys. This silences piano samples for MIDI, on-screen keys and demos. MIDI input, scoring, the moving cursor, count-in and metronome keep working. The browser remembers this setting separately from lesson progress.
@@ -49,7 +63,7 @@ Plug in a USB MIDI keyboard, choose the input in the toolbar, and start. The cou
 
 Choose **Course → Export progress** to save a local JSON backup. **Import progress** asks before replacing progress. Older saves retain first attempts and previews. The app recalculates completion from the recorded first and latest scores. A passing attempt overwritten by an older version cannot be recovered if neither saved score passes.
 
-## MIDI troubleshooting
+## Linux MIDI troubleshooting
 
 Select **Digital Keyboard** or your instrument's name in the MIDI menu. In automatic mode the app skips Linux MIDI Through and tries ALSA if Web MIDI is blocked, pending or has no instrument. Choose **Use Linux ALSA** to switch manually, or **Auto-detect** to return. Click Start practice to unlock sound. Play middle C and look for **MIDI · C4** above the piano. Keyboard audio output and MIDI input are separate.
 

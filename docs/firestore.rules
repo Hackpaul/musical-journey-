@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /piano/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && uid == 'REPLACE_WITH_YOUR_USER_UID';
+      }
+      function valid() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['lastCompletedLevel'])
+          && data.lastCompletedLevel is int
+          && data.lastCompletedLevel >= 1
+          && data.lastCompletedLevel <= 400;
+      }
+      allow get: if owner();
+      allow create: if owner() && valid();
+      allow update: if owner() && valid()
+        && request.resource.data.lastCompletedLevel > resource.data.lastCompletedLevel;
+    }
+  }
+}

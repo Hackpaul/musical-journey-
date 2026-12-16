@@ -1,7 +1,7 @@
 # AGENTS.md — Piano Sight Reading
 
 ## 1. Mission and baseline
-Repository: `Hackpaul/musical-journey-`. Remote `main` inspected at `5fe50b0928eb46e7ca2dd976087c3364cf21b3b5` (v0.1.2 runtime). This is a standalone offline sight-reading book, not a DAW or general music-learning platform. Theory is an immediate prerequisite, not a separate course. Preserve the dark navy toolbar, pale engraved score, cyan cursor, full-width keyboard, gold expected keys and cyan pressed keys. Normal flow: learn → sight-read → feedback → Next. No accounts, cloud, ads, uploads, guitar, ear training or unrelated dashboards.
+Repository: `Hackpaul/musical-journey-`. Remote `main` inspected at `5fe50b0928eb46e7ca2dd976087c3364cf21b3b5` (v0.1.2 runtime). This is a standalone offline sight-reading book, not a DAW or general music-learning platform. Theory is an immediate prerequisite, not a separate course. Preserve the dark navy toolbar, pale engraved score, cyan cursor, full-width keyboard, gold expected keys and cyan pressed keys. Normal flow: learn → sight-read → feedback → Next. Only opt-in Firebase level sync (web/sync.mjs, web/sync-ui.mjs, docs/SYNC.md) may use an account and cloud storage. No ads, other uploads, guitar, ear training or unrelated dashboards.
 
 ## 2. Repository map
 Remote main contains the portable runtime, not the full development tree. README, launcher, UI modules, course JSON and a sample SVG matched the local v0.1.2 source by Git blob hash. Both middle-C audio layers and final-stage score/SVG were also found remotely.
@@ -77,8 +77,8 @@ localStorage key `piano-sight-v1`: `index`, `complete`, `first`, `theory`, optio
 
 Read only relevant files first. Query the course programmatically rather than loading the entire megabyte JSON or hundreds of SVGs into context. Keep changes scoped; update this guide if contracts or paths change.
 
-## 6. Windows port — proposed, not implemented
-Keep one shared `web/`, `scores/`, curriculum and scoring engine for Fedora and Windows. First restore development files and run the baseline tests. Separate shared server lifecycle from platform-specific browser discovery, writable profile path, MIDI adapter and packaging. Do not duplicate the application by OS.
+## 6. Windows port and remaining verification
+Keep one shared `web/`, `scores/`, curriculum and scoring engine for Fedora and Windows. On master, run the included tests. Windows uses run.cmd, a browser-specific LOCALAPPDATA profile and Web MIDI. Only Linux advertises X-Raw-Midi on course.json. tools/build_windows.py packages the runtime and tests/test_launcher.py covers discovery and HTTP. Separate shared server lifecycle from platform-specific browser discovery, writable profile path, MIDI adapter and packaging. Do not duplicate the application by OS.
 
 1. Launcher: support installed Chrome/Edge/Chromium-compatible executables and Windows paths. Use pathlib and subprocess argument arrays, not shell-interpolated strings. Add a Windows entry point and resolve packaged resource paths. Preserve fixed loopback origin and Linux launch behavior.
 2. Data: use a user-local Windows data directory such as LOCALAPPDATA; keep writable profile separate from installed assets. Consider explicit export/import or migration if progress must move between operating systems. No cross-OS sync currently exists.
