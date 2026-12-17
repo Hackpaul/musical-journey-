@@ -41,6 +41,10 @@ The package requires Python 3 and Chromium (or an equivalent Chromium-based exec
 
 Alternative source installation: extract the source archive, enter its directory, and run `python3 launcher.py`. To use an already-installed browser, run `python3 launcher.py --serve` and open `http://127.0.0.1:17643/`. The loopback server never contacts an external service. Keep the default port to preserve localStorage progress. Press Ctrl+C to stop the server when launched manually.
 
+## Optional Windows and Linux sync
+
+Use **Course → Level sync** to share only your highest passed lesson. The Firebase project is preconfigured. On each OS, enter your piano account email and password and click **Connect**. See [sync instructions](docs/SYNC.md) to use a different project. Offline practice works without an account. The browser contacts Firebase only after you choose to connect.
+
 ## Practice
 
 Using your keyboard’s own speakers? Uncheck **Software piano sound** above the keys. This silences piano samples for MIDI, on-screen keys and demos. MIDI input, scoring, the moving cursor, count-in and metronome keep working. The browser remembers this setting separately from lesson progress.
