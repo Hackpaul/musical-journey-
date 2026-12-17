@@ -4,6 +4,8 @@ const $=id=>document.getElementById(id), courseResponse=await fetch('course.json
 if(!courseResponse.ok)throw Error('Course HTTP '+courseResponse.status);
 const course=await courseResponse.json(), hasAlsa=courseResponse.headers.get('X-Raw-Midi')==='alsa';
 const stages=[...new Set(course.map(e=>e.stage))];import {readProgress} from './progress.mjs';
+import {canAdvance} from './sync.mjs';
+import {setupSync} from './sync-ui.mjs';
 const storageKey='piano-sight-v1';
 let state=readProgress({},course);
 try{state=readProgress(JSON.parse(localStorage.getItem(storageKey)||'{}'),course)}catch{}
@@ -34,6 +36,7 @@ $('progressFile').onchange=async e=>{
  state=restored;
  $('courseDialog').close();
  load(state.index);
+ syncLevel();
  connectWeb();
 };
 const soundSwitch=$('pianoSound');
@@ -70,7 +73,7 @@ function clearTimers(){clearCollected();cancelAnimationFrame(frame);for(let t of
 function later(fn,ms){timers.push(setTimeout(fn,Math.max(0,ms)));}
 function stop(){generation++;clearTimers();phase='idle';real=null;$('start').disabled=false;$('message').textContent='Ready. Start practice or select a key.';}
 function load(i,showTheory=false){stop();state.index=Math.max(0,Math.min(i,course.length-1));lesson=course[state.index];save();$('stage').textContent=`Stage ${lesson.stage} · ${lesson.objective}`;$('title').textContent=lesson.title;$('objective').textContent=lesson.firstRead?'First-read study · Try without listening first.':lesson.style+' · '+lesson.objective;$('count').textContent=`${state.index+1} / ${course.length} · ${Object.keys(state.complete).length} completed`;$('fill').style.width=`${Object.keys(state.complete).length/course.length*100}%`;$('scoreTitle').textContent=lesson.title;$('scoreMeta').textContent=`${lesson.key} · ${lesson.beats}/4 · ♩ = ${lesson.tempo}`;$('score').src=lesson.image;$('notation').style.maxWidth=`${Math.min(1100,300*lesson.aspect)}px`;$('bpm').value=lesson.tempo;$('hints').value=lesson.hints;$('prev').disabled=state.index===0;$('next').disabled=state.index===course.length-1;$('result').hidden=true;wait=new WaitEngine(lesson,cursor);cursor(wait.index);$('message').textContent=lesson.firstRead?'Read the score silently, then start.':'Play the highlighted notes. Start practice when ready.';if(audio.ctx)audio.warm(lesson.notes.filter(n=>n.pitch!==null).map(n=>n.pitch));if(showTheory&&!state.theory[lesson.stage])openTheory();}
-function finish(result){clearTimers();phase='done';$('start').disabled=false;let first=!(lesson.id in state.first);if(first)state.first[lesson.id]={...result,mode:$('mode').value,previewed:!!state.preview?.[lesson.id]};if(result.pitch>=80)state.complete[lesson.id]={...result,mode:$('mode').value};save();$('count').textContent=`${state.index+1} / ${course.length} · ${Object.keys(state.complete).length} completed`;$('fill').style.width=`${Object.keys(state.complete).length/course.length*100}%`;$('result').hidden=false;$('result').textContent=`Pitch ${result.pitch}%`+(result.timing!==undefined?` · Timing ${result.timing}% · Duration ${result.rhythm}%`:'')+(result.chords!==undefined&&result.chords!==null?` · Chords ${result.chords}%`:'');$('message').textContent=result.pitch>=80?'Complete — continue or practise again.':'Attempt complete — repeat slowly or continue.';$('next').focus();}
+function finish(result){clearTimers();phase='done';$('start').disabled=false;let first=!(lesson.id in state.first);if(first)state.first[lesson.id]={...result,mode:$('mode').value,previewed:!!state.preview?.[lesson.id]};if(result.pitch>=80)state.complete[lesson.id]={...result,mode:$('mode').value};save();if(result.pitch>=80)syncLevel();$('count').textContent=`${state.index+1} / ${course.length} · ${Object.keys(state.complete).length} completed`;$('fill').style.width=`${Object.keys(state.complete).length/course.length*100}%`;$('result').hidden=false;$('result').textContent=`Pitch ${result.pitch}%`+(result.timing!==undefined?` · Timing ${result.timing}% · Duration ${result.rhythm}%`:'')+(result.chords!==undefined&&result.chords!==null?` · Chords ${result.chords}%`:'');$('message').textContent=result.pitch>=80?'Complete — continue or practise again.':'Attempt complete — repeat slowly or continue.';$('next').focus();}
 function begin(){generation++;clearTimers();$('result').hidden=true;unlock();wait=new WaitEngine(lesson,cursor);cursor(wait.index);if($('mode').value==='wait'){phase='wait';$('message').textContent='Play the highlighted pitch or chord.';$('start').disabled=true;return;}let bpm=Math.max(30,Math.min(180,+$('bpm').value||lesson.tempo)),beat=60000/bpm;real=new RealEngine(lesson,bpm);phase='count';$('start').disabled=true;for(let b=0;b<lesson.beats;b++)later(()=>{$('message').textContent=`Count-in: ${b+1}`;audio.click();},b*beat);later(()=>{phase='real';startTime=performance.now();$('message').textContent='Keep the pulse and read ahead.';let lastBeat=-1;function tick(now){if(phase!=='real')return;let ms=now-startTime,beatIndex=Math.floor(ms/beat);if(beatIndex!==lastBeat){lastBeat=beatIndex;if($('metro').checked)audio.click();}let p=real.index(ms);if(p!==index)cursor(p);if(ms>=lesson.ticks*real.duration+real.tolerance){finish(real.finish(ms));return;}frame=requestAnimationFrame(tick);}frame=requestAnimationFrame(tick);},lesson.beats*beat);}
 function input(p,down,v,mouse=false){if(!keys.has(p))return;let el=keys.get(p);if(down){if(pressed.has(p))return;pressed.add(p);el.classList.add('down');audio.on(p,v).catch(()=>{});if(phase==='idle'&&$('mode').value==='wait'){generation++;wait=new WaitEngine(lesson,cursor);cursor(wait.index);phase='wait';$('start').disabled=true;}if(phase==='wait'){let result=wait.input(p,true,mouse);if(result==='wrong'){el.classList.add('wrong');$('message').textContent='Not that pitch — check the staff.';}else if(result==='partial'){
  el.classList.toggle('collected',mouse);
@@ -166,4 +169,12 @@ function connectMidi(){
 }
 window.addEventListener('blur',releaseInput);
 load(state.index);
+let startupGeneration=generation;
+const syncLevel=setupSync(course,()=>state.complete,(target,automatic)=>{
+ // A slow cloud response must not interrupt practice or manual navigation.
+ if(automatic && !canAdvance(startupGeneration,generation,phase,target,state.index,$('theoryDialog').open))return;
+ load(target);
+ startupGeneration=generation;
+ if($('courseDialog').open){$('stageSelect').value=lesson.stage;list();}
+});
 connectMidi();
